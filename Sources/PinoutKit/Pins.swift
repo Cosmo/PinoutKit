@@ -1,0 +1,109 @@
+import CPectin
+
+public enum Pull: Sendable { case none, up, down }
+
+private func pin(_ gpio: Int) throws -> UInt32 {
+    guard Header.positions.indices.contains(gpio) else { throw PinoutError.invalidPin(gpio) }
+    return UInt32(gpio)
+}
+
+/// A pin that switches something on and off, such as an LED.
+///
+///     let led = try Output(17)
+///     try led.on()
+public final class Output {
+    private let connection: Connection
+    private let gpio: UInt32
+    public private(set) var isOn: Bool
+
+    public init(_ gpio: Int, on: Bool = false) throws {
+        self.gpio = try pin(gpio)
+        isOn = on
+        connection = try Connection(RP1_GPIO_SERVICE)
+        try connection.call(RP1Claim) { [number = self.gpio] in
+            $0.target = number
+            $0.direction = RP1Output.rawValue
+            $0.level = on ? 1 : 0
+        }
+    }
+
+    public func set(_ on: Bool) throws {
+        try connection.call(RP1Write) { $0.target = gpio; $0.level = on ? 1 : 0 }
+        isOn = on
+    }
+
+    public func on() throws { try set(true) }
+    public func off() throws { try set(false) }
+    public func toggle() throws { try set(!isOn) }
+}
+
+/// A pin that listens, for example to a button between the pin and ground.
+///
+///     let button = try Input(23, pull: .up)
+///     try button.wait(for: false) // pressed
+public final class Input {
+    private let connection: Connection
+    private let gpio: UInt32
+    private var watching = false
+
+    public init(_ gpio: Int, pull: Pull = .none) throws {
+        self.gpio = try pin(gpio)
+        connection = try Connection(RP1_GPIO_SERVICE)
+        try connection.call(RP1Claim) { [number = self.gpio] in
+            $0.target = number
+            $0.direction = RP1Input.rawValue
+            $0.bias = switch pull { case .none: RP1NoPull.rawValue; case .up: RP1PullUp.rawValue; case .down: RP1PullDown.rawValue }
+        }
+    }
+
+    /// Whether the pin has 3.3 V.
+    public func isHigh() throws -> Bool {
+        try connection.call(RP1Read) { $0.target = gpio }.level == 1
+    }
+
+    /// Sleeps until the pin has this level. Returns false if that takes longer than the timeout.
+    @discardableResult
+    public func wait(for high: Bool, timeout: Duration? = nil) throws -> Bool {
+        if !watching {
+            try connection.call(RP1Watch) { $0.target = gpio; $0.level = 1 }
+            watching = true
+        }
+        let end = timeout.map { ContinuousClock.now + $0 }
+        while try isHigh() != high {
+            var milliseconds: Int64 = 1000
+            if let end {
+                let left = ContinuousClock.now.duration(to: end)
+                guard left > .zero else { return false }
+                milliseconds = min(1000, max(1, left.components.seconds * 1000 + left.components.attoseconds / 1_000_000_000_000_000))
+            }
+            // An edge since the last look returns at once, so none gets lost.
+            try connection.call(RP1Edges) { $0.target = gpio; $0.timeoutMs = UInt32(milliseconds) }
+        }
+        return true
+    }
+}
+
+/// The 40-pin header. Looking at it needs no permission and changes nothing.
+public enum Header {
+    public enum State: String, Sendable { case free, inUse = "in use", reserved }
+    public struct Pin: Sendable {
+        public let gpio, position: Int
+        public let state: State
+    }
+
+    /// Position on the header for each GPIO number.
+    static let positions = [27, 28, 3, 5, 7, 29, 31, 26, 24, 21, 19, 23, 32, 33,
+                            8, 10, 36, 11, 12, 35, 38, 40, 15, 16, 18, 22, 37, 13]
+
+    public static func pins() throws -> [Pin] {
+        let reply = try Connection(RP1_GPIO_SERVICE).call(RP1Inventory)
+        return pins(reserved: reply.reserved, claimed: reply.claimed)
+    }
+
+    static func pins(reserved: UInt32, claimed: UInt32) -> [Pin] {
+        positions.enumerated().map { gpio, position in
+            let bit = UInt32(1) << gpio
+            return Pin(gpio: gpio, position: position, state: reserved & bit != 0 ? .reserved : claimed & bit != 0 ? .inUse : .free)
+        }.sorted { $0.position < $1.position }
+    }
+}
