@@ -1,6 +1,8 @@
 import AppKit
 import Testing
 @testable import EPaper
+@testable import LCDHat
+@testable import berries
 @testable import PinoutKit
 
 @Test func headerPositions() {
@@ -59,4 +61,28 @@ private func pushes(_ table: [UInt8], shift: Int) -> Int {
     #expect((1...16).allSatisfy { pushes(Waveform.table(.fast(pushes: $0)), shift: 4) == $0 })
     #expect(Waveform.table(.fast(pushes: 99)) == Waveform.table(.fast(pushes: 16)))
     #expect(Waveform.table(.full).count == 30)
+}
+
+@Test func screenColors() {
+    let color: [UInt8] = [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]
+    #expect(color.withUnsafeBufferPointer(LCDHat.pack) == [0xF8, 0x00, 0x07, 0xE0, 0x00, 0x1F, 0xFF, 0xFF])
+}
+
+@Test func onlyChangedParts() {
+    let old = [UInt8](repeating: 0, count: 128 * 128 * 2)
+    var new = old
+    #expect(LCDHat.changes(from: [], to: new) == [.init(rows: 0...127, columns: 0...127)])
+    #expect(LCDHat.changes(from: old, to: new) == [])
+    new[5 * 256 + 20] = 1
+    new[7 * 256 + 41] = 1
+    new[127 * 256 + 255] = 1
+    #expect(LCDHat.changes(from: old, to: new) == [.init(rows: 0...7, columns: 10...20), .init(rows: 120...127, columns: 127...127)])
+}
+
+@Test func catchingAndMissing() {
+    var game = Game()
+    for _ in 0..<2000 where game.caught < 10 { game.update(0.02, move: 0) { 0.5 } } // berries fall into the jar
+    #expect(game.caught == 10 && game.jars == 1 && game.lives == 3)
+    for _ in 0..<2000 { game.update(0.02, move: 1) { 0 } } // the jar stays right, berries fall left
+    #expect(game.isOver && game.caught <= 14)
 }

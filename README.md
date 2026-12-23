@@ -78,12 +78,34 @@ try display.sleep()
 
 Measured on a Raspberry Pi 5 with the `jam` example. Finish with a full refresh, and do not animate all day. The maker expects the display to last about a million refreshes.
 
+## Color screen with joystick
+
+`LCDHat` draws on Waveshare's 1.44 inch LCD HAT and reads its joystick and buttons. Plug it on, no wires needed.
+
+```swift
+import AppKit
+import LCDHat
+
+let hat = try LCDHat()
+while try !hat.isPressed(.key3) {
+    let color: NSColor = try hat.isPressed(.press) ? .red : .blue
+    try hat.show { area in
+        color.setFill()
+        area.fill()
+    }
+}
+try hat.off()
+```
+
+**Remove other parts first.** The HAT covers the whole header and shares pins with the e-paper display.
+
 ## Examples
 
 | | |
 | --- | --- |
 | `swift run hello` | One line of text on the e-paper display |
 | `swift run jam 1 6` | The Pectin logo fills with jam, one round with 6 pushes |
+| `swift run berries` | A game for the LCD HAT. Catch the berries with the joystick |
 | `swift run scan` | Lists the I²C devices that answer |
 
 Needs macOS 15 and Swift 6.
