@@ -208,3 +208,27 @@ private func follow(_ axis: SIMD3<Double>, degrees: Double, from start: simd_qua
     for _ in 0..<60 { climb.update(pressure: 1013.13) } // 12 Pa less is about one meter
     #expect(abs(climb.height - 1) < 0.02)
 }
+
+@Test func displayText() {
+    // What the display takes: the upper four bits each time bit 2 goes down.
+    func taken(_ sent: [UInt8]) -> [UInt8] {
+        let halves = zip(sent, sent.dropFirst()).filter { $0 & 4 != 0 && $1 & 4 == 0 }.map { $0.0 }
+        return stride(from: 0, to: halves.count, by: 2).map { halves[$0] & 0xF0 | halves[$0 + 1] >> 4 }
+    }
+    let letters = TextDisplay.letters("21.5°C")
+    #expect(letters.count == 16 && letters.prefix(6) == [0x32, 0x31, 0x2E, 0x35, 0xDF, 0x43] && letters.last == 0x20)
+    #expect(TextDisplay.letters(String(repeating: "a", count: 40)).count == 16)
+    let sent = TextDisplay.bytes(letters, letters: true)
+    #expect(taken(sent) == letters && sent.allSatisfy { $0 & 0b1011 == 0b1001 }) // letters, writing, light on
+    #expect(taken(TextDisplay.bytes([0xC0], letters: false)) == [0xC0])
+    #expect(sent.count + 6 <= 256)
+}
+
+@MainActor @Test func displayFits() {
+    var attitude = Attitude()
+    attitude.update(acceleration: SIMD3(0, 1, 0), rotation: .zero, seconds: 0.01) // the far side points straight up
+    #expect(abs(attitude.front - 90) < 0.01 && abs(attitude.right) < 0.01)
+    let lines = Tilt.lines(.init(temperature: 21.5, pressure: 1013.24), attitude)
+    #expect(lines[0] == "21.5°C 1013.2hPa" && lines[1].hasSuffix("90°"))
+    #expect(lines.allSatisfy { $0.count <= 16 })
+}

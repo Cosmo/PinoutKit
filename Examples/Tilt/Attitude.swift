@@ -1,3 +1,4 @@
+import Foundation
 import simd
 
 /// Turns the sensor's readings into an orientation. Rotation gives quick movements, gravity keeps up and down correct.
@@ -33,6 +34,10 @@ struct Attitude {
         }
         orientation = orientation.normalized
     }
+
+    /// How far the right side and the far side are up, in degrees.
+    var right: Double { asin(max(-1, min(1, orientation.act(SIMD3(1, 0, 0)).z))) * 180 / .pi }
+    var front: Double { asin(max(-1, min(1, orientation.act(SIMD3(0, 1, 0)).z))) * 180 / .pi }
 
     /// Makes the current direction the new straight ahead.
     mutating func straighten() {

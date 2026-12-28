@@ -2,7 +2,7 @@ import PinoutKit
 
 /// The modules on the bus. Whatever answers takes part, also when it is plugged in later.
 final class Bus {
-    var motion: MotionSensor?, barometer: Barometer?
+    var motion: MotionSensor?, barometer: Barometer?, display: TextDisplay?
     private var retry = ContinuousClock.now
 
     /// Looks once a second for the modules that are missing. Returns true if the motion sensor is new.
@@ -10,6 +10,7 @@ final class Bus {
         guard ContinuousClock.now >= retry else { return false }
         retry = .now + .seconds(1)
         barometer = try barometer ?? find { try Barometer() }
+        display = try display ?? find { try TextDisplay() }
         guard motion == nil else { return false }
         motion = try find { try MotionSensor() }
         return motion != nil
