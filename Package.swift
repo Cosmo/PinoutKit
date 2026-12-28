@@ -19,8 +19,11 @@ let package = Package(
         .executableTarget(name: "jam", dependencies: ["EPaper"], path: "Examples/Jam"),
         .executableTarget(name: "scan", dependencies: ["PinoutKit"], path: "Examples/Scan"),
         .executableTarget(name: "berries", dependencies: ["PinoutKit"], path: "Examples/Berries"),
+        .executableTarget(name: "simon", dependencies: ["PinoutKit"], path: "Examples/Simon"),
+        .executableTarget(name: "tilt", dependencies: ["PinoutKit"], path: "Examples/Tilt"),
+        .executableTarget(name: "card", dependencies: ["PinoutKit"], path: "Examples/Card"),
 
         .testTarget(name: "PinoutKitTests", dependencies: ["PinoutKit"]),
-        .testTarget(name: "ExampleTests", dependencies: ["PinoutKit", "EPaper", "berries"])
+        .testTarget(name: "ExampleTests", dependencies: ["PinoutKit", "EPaper", "berries", "simon", "tilt", "card"])
     ]
 )

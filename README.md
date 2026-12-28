@@ -44,6 +44,18 @@ Waiting blocks its thread, so keep it off the main thread in an app with windows
 
 PinoutKit contains only the header itself: pins, SPI and I²C. Code for a certain display or sensor is in [Examples](Examples), ready to copy into your project.
 
+### Three demos for a starter kit
+
+They use parts from the [Freenove Complete Starter Kit](Examples/Freenove-Kit.md) and different pins, so all three can stay connected.
+
+| | | |
+| --- | --- | --- |
+| `swift run simon` | Pins | Watch the lights and repeat them with the buttons. [Wiring](Examples/Wiring/1-simon.png) |
+| `swift run tilt` | I²C | A Raspberry Pi on the screen moves like the MPU6050 in your hand. [Wiring](Examples/Wiring/2-tilt.png) |
+| `swift run card` | SPI | Your card gets a welcome, others are refused, with an RC522. [Wiring](Examples/Wiring/3-card.png) |
+
+Add `check` to test the wires first, for example `swift run simon check`.
+
 ### Displays
 
 | | |
@@ -52,7 +64,7 @@ PinoutKit contains only the header itself: pins, SPI and I²C. Code for a certai
 | `swift run jam 1 6` | The Pectin logo fills with jam, one round with 6 pushes |
 | `swift run berries` | Catch the berries with the joystick of the LCD HAT |
 
-**Connect only one of these displays.** They share pins.
+**Connect only one of these displays, and remove it before the demos above.** They share pins.
 
 `berries` is for Waveshare's 1.44 inch LCD HAT with the ST7735S. Plug it on, no wires needed. `hello` and `jam` are for the first version of Waveshare's 2.9 inch black and white e-paper module:
 
