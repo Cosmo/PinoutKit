@@ -40,21 +40,21 @@ Waiting blocks its thread, so keep it off the main thread in an app with windows
 
 **Disconnect power before you change wires.** Pins work with 3.3 V. Never connect 5 V to a GPIO, and give every LED a resistor. The [Pectin guide](https://github.com/Cosmo/pectin/blob/main/docs/header.md) shows how to turn on I²C and SPI.
 
-## E-paper
+## Examples
 
-`EPaper` draws on the first version of Waveshare's 2.9 inch black and white module. Anything AppKit can draw works.
+PinoutKit contains only the header itself: pins, SPI and I²C. Code for a certain display or sensor is in [Examples](Examples), ready to copy into your project.
 
-```swift
-import AppKit
-import EPaper
+### Displays
 
-let page = Page { _ in
-    NSString("Hello").draw(at: NSPoint(x: 20, y: 50), withAttributes: [.font: NSFont.boldSystemFont(ofSize: 40)])
-}
-let display = try EPaper()
-try display.show(page)
-try display.sleep()
-```
+| | |
+| --- | --- |
+| `swift run hello` | One line of text on the e-paper display |
+| `swift run jam 1 6` | The Pectin logo fills with jam, one round with 6 pushes |
+| `swift run berries` | Catch the berries with the joystick of the LCD HAT |
+
+**Connect only one of these displays.** They share pins.
+
+`berries` is for Waveshare's 1.44 inch LCD HAT with the ST7735S. Plug it on, no wires needed. `hello` and `jam` are for the first version of Waveshare's 2.9 inch black and white e-paper module:
 
 | Display | Position | GPIO |
 | --- | --- | --- |
@@ -76,36 +76,10 @@ try display.sleep()
 | `.fast(pushes: 6)` | 5.8 |
 | `.fast(pushes: 3)` | 9.0 |
 
-Measured on a Raspberry Pi 5 with the `jam` example. Finish with a full refresh, and do not animate all day. The maker expects the display to last about a million refreshes.
+Measured on a Raspberry Pi 5 with `jam`. Do not animate all day. The maker expects the display to last about a million refreshes.
 
-## Color screen with joystick
+### Your I²C devices
 
-`LCDHat` draws on Waveshare's 1.44 inch LCD HAT and reads its joystick and buttons. Plug it on, no wires needed.
-
-```swift
-import AppKit
-import LCDHat
-
-let hat = try LCDHat()
-while try !hat.isPressed(.key3) {
-    let color: NSColor = try hat.isPressed(.press) ? .red : .blue
-    try hat.show { area in
-        color.setFill()
-        area.fill()
-    }
-}
-try hat.off()
-```
-
-**Remove other parts first.** The HAT covers the whole header and shares pins with the e-paper display.
-
-## Examples
-
-| | |
-| --- | --- |
-| `swift run hello` | One line of text on the e-paper display |
-| `swift run jam 1 6` | The Pectin logo fills with jam, one round with 6 pushes |
-| `swift run berries` | A game for the LCD HAT. Catch the berries with the joystick |
-| `swift run scan` | Lists the I²C devices that answer |
+`swift run scan` lists the I²C devices that answer.
 
 Needs macOS 15 and Swift 6.

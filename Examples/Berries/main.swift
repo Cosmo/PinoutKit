@@ -1,5 +1,4 @@
 import AppKit
-import LCDHat
 
 // Joystick left and right move the jar. Any button starts. Key 3 turns the game off.
 // berries [seconds]   ends by itself after this time

@@ -7,20 +7,20 @@ import PinoutKit
 ///     try hat.show { NSColor.red.setFill(); $0.fill() }
 ///     if try hat.isPressed(.key1) { print("Hello") }
 @MainActor
-public final class LCDHat {
+final class LCDHat {
     /// The raw values are GPIO numbers.
-    public enum Button: Int, CaseIterable, Sendable {
+    enum Button: Int, CaseIterable, Sendable {
         case left = 5, up = 6, press = 13, key3 = 16, down = 19, key2 = 20, key1 = 21, right = 26
     }
 
-    public nonisolated static let size = 128
+    nonisolated static let size = 128
     private let spi: SPI
     private let reset, command, light: Output
     private let buttons: [Button: Input]
     private let bitmap: NSBitmapImageRep
     private var shown: [UInt8] = []
 
-    public init() throws {
+    init() throws {
         // A pressed button connects its pin to ground.
         buttons = try Dictionary(uniqueKeysWithValues: Button.allCases.map { ($0, try Input($0.rawValue, pull: .up)) })
         reset = try Output(27, on: true)
@@ -69,7 +69,7 @@ public final class LCDHat {
     }
 
     /// Draws with AppKit, 0, 0 is the lower left. Only the parts that changed go to the screen.
-    public func show(_ draw: (NSRect) -> Void) throws {
+    func show(_ draw: (NSRect) -> Void) throws {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
         draw(NSRect(x: 0, y: 0, width: Self.size, height: Self.size))
@@ -88,11 +88,11 @@ public final class LCDHat {
         shown = dots
     }
 
-    public func isPressed(_ button: Button) throws -> Bool { try !buttons[button]!.isHigh() }
-    public func pressed() throws -> Set<Button> { Set(try Button.allCases.filter(isPressed)) }
+    func isPressed(_ button: Button) throws -> Bool { try !buttons[button]!.isHigh() }
+    func pressed() throws -> Set<Button> { Set(try Button.allCases.filter(isPressed)) }
 
     /// Turns the picture and the light off.
-    public func off() throws {
+    func off() throws {
         try light.off()
         try send(0x28)
         try send(0x10)
