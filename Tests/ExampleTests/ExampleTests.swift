@@ -190,3 +190,21 @@ private func follow(_ axis: SIMD3<Double>, degrees: Double, from start: simd_qua
     let left = simd_quatd(angle: 0.5, axis: SIMD3(0, 0, 1))
     #expect(Board.orientation(left).act(SIMD3(1, 0, 0)).z < -0.4)
 }
+
+@Test func airPressure() {
+    // The example in the data sheet of the BMP180, page 15.
+    let numbers = [408, -72, -14383, 32741, 32757, 23153, 6190, 4, -32768, -8711, 2868]
+    let factory = Barometer.Factory(numbers.flatMap { [UInt8($0 >> 8 & 0xFF), UInt8($0 & 0xFF)] })
+    #expect(factory.convert(temperature: 27898, pressure: 23843, precision: 0) == .init(temperature: 15, pressure: 699.64))
+    // The precise way counts eight times finer.
+    let precise = factory.convert(temperature: 27898, pressure: 23843 * 8, precision: 3)
+    #expect(precise.map { abs($0.pressure - 699.64) < 0.1 } == true)
+}
+
+@Test func climbing() {
+    var climb = Climb()
+    for index in 0..<20 { climb.update(pressure: 1013.25 + (index % 2 == 0 ? 0.02 : -0.02)) }
+    #expect(abs(climb.height) < 0.01)
+    for _ in 0..<60 { climb.update(pressure: 1013.13) } // 12 Pa less is about one meter
+    #expect(abs(climb.height - 1) < 0.02)
+}

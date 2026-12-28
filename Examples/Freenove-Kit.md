@@ -11,7 +11,7 @@ All of them share GPIO2 (SDA) and GPIO3 (SCL).
 | Part | Chip | Address | Power | PinoutKit |
 | --- | --- | --- | --- | --- |
 | Accelerometer module | MPU6050 | `0x68` | 3.3 V in our example, 5 V in the tutorial | Works, `tilt` |
-| Barometric pressure sensor | BMP180 | `0x77` | check the module | Works |
+| Barometric pressure sensor | BMP180 | `0x77` | 3.3 V only | Works, `tilt` |
 | ADC module, 8 bits | ADS7830 or PCF8591 | `0x4B` or `0x48` | 3.3 V | Works |
 | LCD module, 2 x 16 letters | PCF8574 | `0x27` or `0x3F` | **5 V** | Works. Check first that SDA and SCL stay at 3.3 V |
 
