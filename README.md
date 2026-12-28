@@ -51,7 +51,7 @@ They use parts from the [Freenove Complete Starter Kit](Examples/Freenove-Kit.md
 | | | |
 | --- | --- | --- |
 | `swift run simon` | Pins | Watch the lights and repeat them with the buttons. [Wiring](Examples/Wiring/1-simon.png) |
-| `swift run tilt` | I²C | A Raspberry Pi on the screen moves like the modules in your hand. An MPU6050 turns it, a BMP180 lifts it and an LCD1602 shows the numbers. [Wiring](Examples/Wiring/2-tilt.png) |
+| `swift run tilt` | I²C | A Raspberry Pi on the screen moves like the modules in your hand. An MPU6050 turns it, a BMP180 lifts it and an LCD1602 shows the numbers. Wiring: [1](Examples/Wiring/2-tilt-1.png), [2](Examples/Wiring/2-tilt-2.png), [3](Examples/Wiring/2-tilt-3.png) |
 | `swift run card` | SPI | Your card gets a welcome, others are refused, with an RC522. [Wiring](Examples/Wiring/3-card.png) |
 
 Add `check` to test the wires first, for example `swift run simon check`.
