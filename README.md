@@ -46,7 +46,7 @@ Waiting blocks its thread, so keep it off the main thread in an app with windows
 
 ## Examples
 
-PinoutKit contains only the header itself: pins, SPI and I²C. Code for a certain display or sensor is in [Examples](Examples), ready to copy into your project.
+PinoutKit contains only the header itself: pins, PWM, clocks, SPI and I²C. Code for a certain display or sensor is in [Examples](Examples), ready to copy into your project.
 
 ### Three demos for a starter kit
 

@@ -40,14 +40,16 @@ The 74HC595 chips drive the LED bar graph, the 7-segment displays and the 8 x 8 
 | 2 active buzzers, relay | Through an NPN transistor | Works |
 | Stepping motor with ULN2003 driver | 4 outputs, own power | Works |
 
-## Needs more from the driver
+## PWM and exact times
 
-| Part | What is missing |
-| --- | --- |
-| Servo, passive buzzer, RGB LED, motor speed (L293D) | PWM. On and off already works |
-| Ultrasonic module | Exact time of an edge. Its 5 V echo needs the three 1 kΩ resistors from the tutorial |
-| DHT11 temperature and humidity | Exact time of an edge |
-| Ring with 8 RGB LEDs | A signal without gaps |
+| Part | Notes | PinoutKit |
+| --- | --- | --- |
+| Servo, passive buzzer | GPIO 12, 13, 18 or 19 | Works, `PWM` |
+| RGB LED | One of these pins for each color | Works, `PWM` |
+| Motor with L293D | Own power. Speed from `PWM`, direction from two outputs | Works |
+| Ultrasonic module | `changes(timeout:)` tells how long the echo lasts. The echo has 5 V and needs the three 1 kΩ resistors from the tutorial | Works, `Input` |
+| DHT11 temperature and humidity | Its pulses differ by only a few 10 µs | Unclear |
+| Ring with 8 RGB LEDs | Needs a signal without gaps | Not yet |
 
 ## Not on the header
 
