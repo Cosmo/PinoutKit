@@ -24,3 +24,9 @@ import Testing
     #expect(throws: PinoutError.frequency) { try PWM(18, hertz: 0) }
     #expect(Header.pins(reserved: 0, claimed: 1 << 18, pulsing: 1 << 18).filter(\.isPulsing).map(\.gpio) == [18])
 }
+
+@Test func clockChecksPinAndRate() {
+    #expect(throws: PinoutError.noClock(17)) { try ClockOutput(17, hertz: 1000) }
+    #expect(throws: PinoutError.frequency) { try ClockOutput(4, hertz: 999) }
+    #expect(Header.pins(reserved: 0, claimed: 1 << 4, clocking: 1 << 4).filter(\.isClock).map(\.gpio) == [4])
+}

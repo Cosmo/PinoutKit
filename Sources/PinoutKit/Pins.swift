@@ -80,6 +80,38 @@ public final class PWM {
     static func nanoseconds(_ high: Double, period: Double) -> UInt32 { UInt32(min(max(high, 0), period.rounded(.down))) }
 }
 
+/// A pin that gives a steady clock to another chip. GPIO 4, 5, 6, 18, 20 and 21 can do that.
+/// There are three clocks: 4 and 20 share one, and so do 5, 18 and 21.
+///
+///     let clock = try ClockOutput(4, hertz: 1_000_000)
+public final class ClockOutput {
+    public static let pins = [4, 5, 6, 18, 20, 21]
+    private let connection: Connection
+    private let gpio: UInt32
+    /// The exact rate. It can differ a tiny bit from the wanted one.
+    public private(set) var hertz = 0
+
+    /// `hertz` can be from 1000 to 25,000,000.
+    public init(_ gpio: Int, hertz: Int) throws {
+        guard ClockOutput.pins.contains(gpio) else { throw PinoutError.noClock(gpio) }
+        self.gpio = UInt32(gpio)
+        guard ClockOutput.rates.contains(hertz) else { throw PinoutError.frequency }
+        connection = try Connection(RP1_GPIO_SERVICE)
+        try connection.call(RP1Claim) { [number = self.gpio] in
+            $0.target = number
+            $0.direction = RP1Output.rawValue
+        }
+        try set(hertz: hertz)
+    }
+
+    public func set(hertz: Int) throws {
+        guard ClockOutput.rates.contains(hertz) else { throw PinoutError.frequency }
+        self.hertz = Int(try connection.call(RP1Clock) { $0.target = gpio; $0.hz = UInt32(hertz) }.hz)
+    }
+
+    private static let rates = 1000...25_000_000
+}
+
 /// A pin that listens, for example to a button between the pin and ground.
 ///
 ///     let button = try Input(23, pull: .up)
@@ -134,6 +166,8 @@ public enum Header {
         public let state: State
         /// Whether it switches on and off by itself, see `PWM`.
         public let isPulsing: Bool
+        /// Whether it gives out a clock, see `ClockOutput`.
+        public let isClock: Bool
     }
 
     /// Position on the header for each GPIO number.
@@ -142,13 +176,13 @@ public enum Header {
 
     public static func pins() throws -> [Pin] {
         let reply = try Connection(RP1_GPIO_SERVICE).call(RP1Inventory)
-        return pins(reserved: reply.reserved, claimed: reply.claimed, pulsing: reply.pulsing)
+        return pins(reserved: reply.reserved, claimed: reply.claimed, pulsing: reply.pulsing, clocking: reply.clocking)
     }
 
-    static func pins(reserved: UInt32, claimed: UInt32, pulsing: UInt32 = 0) -> [Pin] {
+    static func pins(reserved: UInt32, claimed: UInt32, pulsing: UInt32 = 0, clocking: UInt32 = 0) -> [Pin] {
         positions.enumerated().map { gpio, position in
             let bit = UInt32(1) << gpio
-            return Pin(gpio: gpio, position: position, state: reserved & bit != 0 ? .reserved : claimed & bit != 0 ? .inUse : .free, isPulsing: pulsing & bit != 0)
+            return Pin(gpio: gpio, position: position, state: reserved & bit != 0 ? .reserved : claimed & bit != 0 ? .inUse : .free, isPulsing: pulsing & bit != 0, isClock: clocking & bit != 0)
         }.sorted { $0.position < $1.position }
     }
 }

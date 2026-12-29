@@ -2,7 +2,7 @@ import CPectin
 import IOKit
 
 public enum PinoutError: Error, Equatable, CustomStringConvertible {
-    case noDriver, busOff(String), notAllowed, inUse, invalidPin(Int), noPWM(Int), frequency, noAnswer, tooLong, incompatible
+    case noDriver, busOff(String), notAllowed, inUse, invalidPin(Int), noPWM(Int), noClock(Int), frequency, noAnswer, tooLong, incompatible
     case driver(Int32)
 
     public var description: String {
@@ -13,7 +13,8 @@ public enum PinoutError: Error, Equatable, CustomStringConvertible {
         case .inUse: "This pin is in use by another program or reserved for a bus."
         case .invalidPin(let gpio): "There is no GPIO\(gpio) on the header. Use the GPIO number, 0 to 27, not the position."
         case .noPWM(let gpio): "GPIO\(gpio) has no PWM on Pectin. Use GPIO 12, 13, 18 or 19."
-        case .frequency: "PWM works from 1 Hz to 1 MHz."
+        case .noClock(let gpio): "GPIO\(gpio) can’t give out a clock. Use GPIO 4, 5, 6, 18, 20 or 21."
+        case .frequency: "PWM works from 1 Hz to 1 MHz, a clock from 1 kHz to 25 MHz."
         case .noAnswer: "No device answers at this I²C address."
         case .tooLong: "One transfer can have up to 256 bytes."
         case .incompatible: "The driver speaks another version. Update Pectin and PinoutKit."
