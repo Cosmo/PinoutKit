@@ -1,3 +1,4 @@
+import Darwin
 import Testing
 @testable import PinoutKit
 
@@ -36,4 +37,13 @@ import Testing
     #expect(throws: PinoutError.noI2C(4, 6)) { try I2C(0x27, sda: 4, scl: 6) }
     #expect(throws: PinoutError.frequency) { try I2C(0x27, sda: 4, scl: 5, speed: 50_000) }
     #expect(Header.pins(reserved: 0, claimed: 3 << 4, wired: 3 << 4).filter(\.isI2C).map(\.gpio) == [5, 4].sorted { Header.positions[$0] < Header.positions[$1] })
+}
+
+@Test func changesHaveATime() {
+    var base = mach_timebase_info()
+    mach_timebase_info(&base)
+    let second = UInt64(1_000_000_000) * UInt64(base.denom) / UInt64(base.numer)
+    let up = Input.change(second | 1 << 63), down = Input.change(second * 3)
+    #expect(up.isHigh && !down.isHigh)
+    #expect(abs((down.time - up.time) / .seconds(1) - 2) < 0.000_001)
 }

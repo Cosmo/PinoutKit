@@ -1,4 +1,5 @@
 import CPectin
+import Darwin
 
 public enum Pull: Sendable { case none, up, down }
 
@@ -139,10 +140,7 @@ public final class Input {
     /// Sleeps until the pin has this level. Returns false if that takes longer than the timeout.
     @discardableResult
     public func wait(for high: Bool, timeout: Duration? = nil) throws -> Bool {
-        if !watching {
-            try connection.call(RP1Watch) { $0.target = gpio; $0.level = 1 }
-            watching = true
-        }
+        try watch()
         let end = timeout.map { ContinuousClock.now + $0 }
         while try isHigh() != high {
             var milliseconds: Int64 = 1000
@@ -155,6 +153,42 @@ public final class Input {
             try connection.call(RP1Edges) { $0.target = gpio; $0.timeoutMs = UInt32(milliseconds) }
         }
         return true
+    }
+
+    /// One time that the pin went up or down.
+    public struct Change: Sendable, Equatable {
+        public let isHigh: Bool
+        /// Time since the Mac started, without sleep. The difference between two changes is how long the signal lasted.
+        public let time: Duration
+    }
+
+    /// The changes since the last look, oldest first. Without any it sleeps until there is one, for at most a second.
+    ///
+    /// The first call starts to watch the pin, so make one before the signal is due. A pin keeps up to 128 changes.
+    /// `wait(for:)` drops the ones that it saw.
+    public func changes(timeout: Duration = .zero) throws -> [Change] {
+        try watch()
+        let milliseconds = timeout.components.seconds * 1000 + timeout.components.attoseconds / 1_000_000_000_000_000
+        var changes: [Change] = [], wait = UInt32(min(1000, max(0, milliseconds)))
+        while true {
+            let reply = try connection.call(RP1Edges) { $0.target = gpio; $0.timeoutMs = wait }
+            changes += withUnsafeBytes(of: reply.times) { $0.bindMemory(to: UInt64.self).prefix(Int(reply.count)).map(Self.change) }
+            guard reply.count == RP1MaxTimes else { return changes }
+            wait = 0
+        }
+    }
+
+    static func change(_ entry: UInt64) -> Change {
+        var base = mach_timebase_info()
+        mach_timebase_info(&base)
+        let ticks = (entry & ~(1 << 63)).multipliedFullWidth(by: UInt64(base.numer))
+        return Change(isHigh: entry >> 63 == 1, time: .nanoseconds(Int64(UInt64(base.denom).dividingFullWidth(ticks).quotient)))
+    }
+
+    private func watch() throws {
+        guard !watching else { return }
+        try connection.call(RP1Watch) { $0.target = gpio; $0.level = 1 }
+        watching = true
     }
 }
 

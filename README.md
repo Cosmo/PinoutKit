@@ -34,7 +34,7 @@ Use **GPIO numbers** in Swift and **positions** when you plug in wires. GPIO17 i
 | `Output(17)` | `on()`, `off()`, `toggle()`, `set(_:)` |
 | `PWM(18, hertz: 1000)` | `set(0.25)` for a quarter of the time, `set(.microseconds(1500))` for a servo. GPIO 12, 13, 18 and 19 |
 | `ClockOutput(4, hertz: 1_000_000)` | Gives a steady clock to another chip. `set(hertz:)` changes it, `hertz` is the exact rate. GPIO 4, 5, 6, 18, 20 and 21 |
-| `Input(23, pull: .up)` | `isHigh()`, `wait(for:timeout:)` |
+| `Input(23, pull: .up)` | `isHigh()`, `wait(for:timeout:)`, `changes(timeout:)` with the time of each |
 | `SPI(.ce0, speed: 1_000_000)` | `transfer(_:)` sends and receives, `write(_:)` sends any amount |
 | `I2C(0x77)` | `read(_:from:)`, `read(_:)`, `write(_:)` |
 | `I2C(0x77, sda: 4, scl: 5)` | The same on other pins, for example for a second device with the same address. GPIO 4 and 5, 6 and 7, 12 and 13, or 22 and 23 |
