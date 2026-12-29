@@ -47,3 +47,8 @@ import Testing
     #expect(up.isHigh && !down.isHigh)
     #expect(abs((down.time - up.time) / .seconds(1) - 2) < 0.000_001)
 }
+
+@Test func levels() {
+    let pins = Header.pins(reserved: 0, claimed: 0, high: 0b011, readable: 0b110)
+    #expect([0, 1, 2].map { gpio in pins.first { $0.gpio == gpio }!.isHigh } == [nil, true, false])
+}
