@@ -37,6 +37,49 @@ public final class Output {
     public func toggle() throws { try set(!isOn) }
 }
 
+/// A pin that switches on and off very fast, to dim an LED or to move a servo. GPIO 12, 13, 18 and 19 can do that.
+///
+///     let led = try PWM(18)
+///     try led.set(0.25)               // a quarter of the time on
+///
+///     let servo = try PWM(12, hertz: 50)
+///     try servo.set(.microseconds(1500))
+public final class PWM {
+    public static let pins = [12, 13, 18, 19]
+    private let connection: Connection
+    private let gpio: UInt32, period: Double
+
+    /// The pin stays off until `set`. `hertz` can be from 1 to 1,000,000.
+    public init(_ gpio: Int, hertz: Double = 1000) throws {
+        guard PWM.pins.contains(gpio) else { throw PinoutError.noPWM(gpio) }
+        guard (1...1_000_000).contains(hertz) else { throw PinoutError.frequency }
+        (self.gpio, period) = (UInt32(gpio), 1_000_000_000 / hertz)
+        connection = try Connection(RP1_GPIO_SERVICE)
+        try connection.call(RP1Claim) { [number = self.gpio] in
+            $0.target = number
+            $0.direction = RP1Output.rawValue
+        }
+        try pulse(0)
+    }
+
+    /// The share of the time that the pin is on, from 0 to 1.
+    public func set(_ share: Double) throws { try pulse(share * period) }
+
+    /// How long the pin is on in each period.
+    public func set(_ time: Duration) throws { try pulse(Double(time.components.seconds) * 1e9 + Double(time.components.attoseconds) / 1e9) }
+
+    private func pulse(_ high: Double) throws {
+        try connection.call(RP1Pulse) {
+            $0.target = gpio
+            $0.periodNs = UInt32(period)
+            $0.highNs = PWM.nanoseconds(high, period: period)
+        }
+    }
+
+    /// Never longer than the period.
+    static func nanoseconds(_ high: Double, period: Double) -> UInt32 { UInt32(min(max(high, 0), period.rounded(.down))) }
+}
+
 /// A pin that listens, for example to a button between the pin and ground.
 ///
 ///     let button = try Input(23, pull: .up)
@@ -89,6 +132,8 @@ public enum Header {
     public struct Pin: Sendable {
         public let gpio, position: Int
         public let state: State
+        /// Whether it switches on and off by itself, see `PWM`.
+        public let isPulsing: Bool
     }
 
     /// Position on the header for each GPIO number.
@@ -97,13 +142,13 @@ public enum Header {
 
     public static func pins() throws -> [Pin] {
         let reply = try Connection(RP1_GPIO_SERVICE).call(RP1Inventory)
-        return pins(reserved: reply.reserved, claimed: reply.claimed)
+        return pins(reserved: reply.reserved, claimed: reply.claimed, pulsing: reply.pulsing)
     }
 
-    static func pins(reserved: UInt32, claimed: UInt32) -> [Pin] {
+    static func pins(reserved: UInt32, claimed: UInt32, pulsing: UInt32 = 0) -> [Pin] {
         positions.enumerated().map { gpio, position in
             let bit = UInt32(1) << gpio
-            return Pin(gpio: gpio, position: position, state: reserved & bit != 0 ? .reserved : claimed & bit != 0 ? .inUse : .free)
+            return Pin(gpio: gpio, position: position, state: reserved & bit != 0 ? .reserved : claimed & bit != 0 ? .inUse : .free, isPulsing: pulsing & bit != 0)
         }.sorted { $0.position < $1.position }
     }
 }

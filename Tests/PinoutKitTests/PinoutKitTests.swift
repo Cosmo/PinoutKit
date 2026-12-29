@@ -16,3 +16,11 @@ import Testing
     #expect(throws: PinoutError.invalidPin(gpio)) { try Output(gpio) }
     #expect(throws: PinoutError.invalidPin(gpio)) { try Input(gpio) }
 }
+
+@Test func pwmStaysInItsPeriod() {
+    #expect(PWM.nanoseconds(1_500_000, period: 20_000_000) == 1_500_000)
+    #expect(PWM.nanoseconds(-5, period: 1000) == 0 && PWM.nanoseconds(5000, period: 1000) == 1000)
+    #expect(throws: PinoutError.noPWM(17)) { try PWM(17) }
+    #expect(throws: PinoutError.frequency) { try PWM(18, hertz: 0) }
+    #expect(Header.pins(reserved: 0, claimed: 1 << 18, pulsing: 1 << 18).filter(\.isPulsing).map(\.gpio) == [18])
+}
