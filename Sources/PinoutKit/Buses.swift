@@ -5,25 +5,43 @@ import os
 ///
 ///     let chip = try SPI(speed: 1_000_000)
 ///     let answer = try chip.transfer([1, 0x80, 0])
+///
+/// More devices work on GPIO 19 (MISO), 20 (MOSI) and 21 (SCLK). Any other free pin is chip select, one for each device.
+/// They need nothing in `config.txt`.
+///
+///     let second = try SPI(chipSelect: 18, speed: 1_000_000)
 public final class SPI {
     public enum Chip: UInt32, Sendable { case ce0, ce1 }
-    private let connection: Connection
-    private let chip: Chip, speed: UInt32, mode: UInt32
+    private let connection: Connection, device: SPIDevice?
+    private let target: UInt32, speed: UInt32, mode: UInt32
 
     public init(_ chip: Chip = .ce0, speed: Int, mode: Int = 0) throws {
-        self.chip = chip
+        target = chip.rawValue
         self.speed = UInt32(clamping: speed)
         self.mode = UInt32(clamping: mode)
+        device = nil
         connection = try .bus(RP1_SPI_SERVICE, "SPI")
+    }
+
+    /// `speed` goes from 10 kHz to 50 MHz. Devices on the same pins can use different speeds and modes.
+    public init(chipSelect: Int, speed: Int, mode: Int = 0) throws {
+        guard Header.positions.indices.contains(chipSelect) else { throw PinoutError.invalidPin(chipSelect) }
+        guard !SPIPins.numbers.contains(chipSelect) else { throw PinoutError.inUse }
+        guard (10_000...50_000_000).contains(speed) else { throw PinoutError.frequency }
+        target = UInt32(chipSelect)
+        self.speed = UInt32(speed)
+        self.mode = UInt32(clamping: mode)
+        let device = try SPIDevice(target)
+        (self.device, connection) = (device, device.pins.connection)
     }
 
     /// Sends up to 256 bytes and returns what the device sent at the same time.
     @discardableResult
     public func transfer(_ data: some Collection<UInt8>) throws -> [UInt8] {
         guard data.count <= Int(RP1MaxBytes) else { throw PinoutError.tooLong }
-        return try connection.call(RP1SPITransfer) {
+        return try connection.call(device == nil ? RP1SPITransfer : RP1SPIPins) {
             $0.fill(data)
-            $0.target = chip.rawValue
+            $0.target = target
             $0.mode = mode
             $0.hz = speed
             $0.readCount = $0.writeCount
@@ -36,6 +54,46 @@ public final class SPI {
             try transfer(data[start..<min(start + Int(RP1MaxBytes), data.count)])
         }
     }
+}
+
+/// The pins that all devices on them share. The driver gives them back when the last device is gone.
+private final class SPIPins: @unchecked Sendable { // never changes
+    static let numbers = 19...21
+    let connection: Connection
+    private struct Weak { weak var pins: SPIPins? }
+    private static let open = OSAllocatedUnfairLock(initialState: Weak())
+
+    static func shared() throws -> SPIPins {
+        try open.withLock {
+            if let pins = $0.pins { return pins }
+            let pins = try SPIPins()
+            $0.pins = pins
+            return pins
+        }
+    }
+
+    private init() throws {
+        connection = try Connection(RP1_GPIO_SERVICE)
+        for pin in Self.numbers {
+            try connection.call(RP1Claim) {
+                $0.target = UInt32(pin)
+                if pin == 19 { $0.bias = RP1PullUp.rawValue } else { $0.direction = RP1Output.rawValue }
+            }
+        }
+    }
+}
+
+/// The chip select of one device.
+private final class SPIDevice {
+    let pins: SPIPins
+    private let chipSelect: UInt32
+
+    init(_ chipSelect: UInt32) throws {
+        self.chipSelect = chipSelect
+        pins = try .shared()
+        try pins.connection.call(RP1Claim) { ($0.target, $0.direction, $0.level) = (chipSelect, RP1Output.rawValue, 1) }
+    }
+    deinit { _ = try? pins.connection.call(RP1Release) { $0.target = chipSelect } }
 }
 
 /// A device on I²C, usually on GPIO 2 and 3.

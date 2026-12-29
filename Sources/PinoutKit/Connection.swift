@@ -15,7 +15,7 @@ public enum PinoutError: Error, Equatable, CustomStringConvertible {
         case .noPWM(let gpio): "GPIO\(gpio) has no PWM on Pectin. Use GPIO 12, 13, 18 or 19."
         case .noClock(let gpio): "GPIO\(gpio) can’t give out a clock. Use GPIO 4, 5, 6, 18, 20 or 21."
         case .noI2C(let sda, let scl): "GPIO\(sda) and GPIO\(scl) can’t be SDA and SCL. Use 4 and 5, 6 and 7, 12 and 13, or 22 and 23."
-        case .frequency: "PWM works from 1 Hz to 1 MHz, a clock from 1 kHz to 25 MHz, I²C with 100 or 400 kHz."
+        case .frequency: "PWM works from 1 Hz to 1 MHz, a clock from 1 kHz to 25 MHz, I²C with 100 or 400 kHz, SPI from 10 kHz to 50 MHz."
         case .noAnswer: "No device answers at this I²C address."
         case .tooLong: "One transfer can have up to 256 bytes."
         case .incompatible: "The driver speaks another version. Update Pectin and PinoutKit."

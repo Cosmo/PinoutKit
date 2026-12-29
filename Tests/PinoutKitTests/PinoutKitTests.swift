@@ -36,6 +36,10 @@ import Testing
     #expect(throws: PinoutError.noI2C(5, 6)) { try I2C(0x27, sda: 5, scl: 6) }
     #expect(throws: PinoutError.noI2C(4, 6)) { try I2C(0x27, sda: 4, scl: 6) }
     #expect(throws: PinoutError.frequency) { try I2C(0x27, sda: 4, scl: 5, speed: 50_000) }
+    #expect(throws: PinoutError.inUse) { try SPI(chipSelect: 20, speed: 1_000_000) }
+    #expect(throws: PinoutError.invalidPin(28)) { try SPI(chipSelect: 28, speed: 1_000_000) }
+    #expect(throws: PinoutError.frequency) { try SPI(chipSelect: 18, speed: 5000) }
+    #expect(Header.pins(reserved: 0, claimed: 0xf << 18, shifting: 0xf << 18).filter(\.isSPI).count == 4)
     #expect(Header.pins(reserved: 0, claimed: 3 << 4, wired: 3 << 4).filter(\.isI2C).map(\.gpio) == [5, 4].sorted { Header.positions[$0] < Header.positions[$1] })
 }
 
