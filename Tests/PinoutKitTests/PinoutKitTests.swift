@@ -30,3 +30,10 @@ import Testing
     #expect(throws: PinoutError.frequency) { try ClockOutput(4, hertz: 999) }
     #expect(Header.pins(reserved: 0, claimed: 1 << 4, clocking: 1 << 4).filter(\.isClock).map(\.gpio) == [4])
 }
+
+@Test func i2cChecksItsPins() {
+    #expect(throws: PinoutError.noI2C(5, 6)) { try I2C(0x27, sda: 5, scl: 6) }
+    #expect(throws: PinoutError.noI2C(4, 6)) { try I2C(0x27, sda: 4, scl: 6) }
+    #expect(throws: PinoutError.frequency) { try I2C(0x27, sda: 4, scl: 5, speed: 50_000) }
+    #expect(Header.pins(reserved: 0, claimed: 3 << 4, wired: 3 << 4).filter(\.isI2C).map(\.gpio) == [5, 4].sorted { Header.positions[$0] < Header.positions[$1] })
+}
