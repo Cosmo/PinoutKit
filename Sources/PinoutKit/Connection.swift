@@ -1,4 +1,5 @@
 import CPectin
+import Foundation
 import IOKit
 
 public enum PinoutError: Error, Equatable, CustomStringConvertible {
@@ -51,6 +52,23 @@ final class Connection {
         guard size == MemoryLayout<RP1Reply>.size, reply.version == UInt32(RP1Version) else { throw PinoutError.incompatible }
         return reply
     }
+
+    /// The programs with a connection to the header, and the pins that each one claimed.
+    static func programs() -> [(name: String, pins: UInt32)] {
+        let header = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(RP1_GPIO_SERVICE))
+        defer { IOObjectRelease(header) }
+        var clients: io_iterator_t = 0, found: [(String, UInt32)] = []
+        guard header != 0, IORegistryEntryGetChildIterator(header, kIOServicePlane, &clients) == kIOReturnSuccess else { return [] }
+        defer { IOObjectRelease(clients) }
+        while case let client = IOIteratorNext(clients), client != 0 {
+            defer { IOObjectRelease(client) }
+            func value(_ key: String) -> Any? { IORegistryEntryCreateCFProperty(client, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() }
+            if let pins = value("GPIOPinMask") as? UInt32, let name = (value("IOUserClientCreator") as? String).flatMap(name) { found.append((name, pins)) }
+        }
+        return found
+    }
+    /// macOS writes "pid 85, tilt".
+    static func name(_ creator: String) -> String? { creator.firstRange(of: ", ").map { String(creator[$0.upperBound...]) } }
 
     static func error(_ code: IOReturn) -> PinoutError {
         switch code {

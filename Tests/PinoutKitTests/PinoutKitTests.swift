@@ -39,6 +39,9 @@ import Testing
     #expect(throws: PinoutError.inUse) { try SPI(chipSelect: 20, speed: 1_000_000) }
     #expect(throws: PinoutError.invalidPin(28)) { try SPI(chipSelect: 28, speed: 1_000_000) }
     #expect(throws: PinoutError.frequency) { try SPI(chipSelect: 18, speed: 5000) }
+    #expect(Connection.name("pid 85, tilt, the demo") == "tilt, the demo" && Connection.name("") == nil)
+    let used = Header.pins(programs: [("card", 1 << 5), ("simon", 3 << 22)], reserved: 0, claimed: 3 << 22 | 1 << 5)
+    #expect(Dictionary(grouping: used, by: \.program).mapValues(\.count) == ["card": 1, "simon": 2, nil: 25])
     #expect(Header.pins(reserved: 0, claimed: 0xf << 18, shifting: 0xf << 18).filter(\.isSPI).count == 4)
     #expect(Header.pins(reserved: 0, claimed: 3 << 4, wired: 3 << 4).filter(\.isI2C).map(\.gpio) == [5, 4].sorted { Header.positions[$0] < Header.positions[$1] })
 }
