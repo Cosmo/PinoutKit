@@ -225,7 +225,7 @@ public enum Header {
     static func pins(programs: [(name: String, pins: UInt32)] = [], reserved: UInt32, claimed: UInt32, pulsing: UInt32 = 0, clocking: UInt32 = 0, wired: UInt32 = 0, shifting: UInt32 = 0, high: UInt32 = 0, readable: UInt32 = 0) -> [Pin] {
         positions.enumerated().map { gpio, position in
             let bit = UInt32(1) << gpio
-            return Pin(gpio: gpio, position: position, state: reserved & bit != 0 ? .reserved : claimed & bit != 0 ? .inUse : .free, isPulsing: pulsing & bit != 0, isClock: clocking & bit != 0, isI2C: wired & bit != 0, isSPI: shifting & bit != 0, isHigh: readable & bit != 0 ? high & bit != 0 : nil, program: programs.first { $0.pins & bit != 0 }?.name)
+            return Pin(gpio: gpio, position: position, state: reserved & bit != 0 ? .reserved : claimed & bit != 0 ? .inUse : .free, isPulsing: pulsing & bit != 0, isClock: clocking & bit != 0, isI2C: wired & bit != 0, isSPI: shifting & bit != 0, isHigh: readable & bit != 0 ? high & bit != 0 : nil, program: claimed & bit == 0 ? nil : programs.first { $0.pins & bit != 0 }?.name)
         }.sorted { $0.position < $1.position }
     }
 }

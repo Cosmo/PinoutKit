@@ -23,11 +23,11 @@ public final class SPI {
         connection = try .bus(RP1_SPI_SERVICE, "SPI")
     }
 
-    /// `speed` goes from 10 kHz to 50 MHz. Devices on the same pins can use different speeds and modes.
+    /// `speed` goes from 100 kHz to 50 MHz. Devices on the same pins can use different speeds and modes.
     public init(chipSelect: Int, speed: Int, mode: Int = 0) throws {
         guard Header.positions.indices.contains(chipSelect) else { throw PinoutError.invalidPin(chipSelect) }
-        guard !SPIPins.numbers.contains(chipSelect) else { throw PinoutError.inUse }
-        guard (10_000...50_000_000).contains(speed) else { throw PinoutError.frequency }
+        guard !SPIDevice.bus.contains(UInt32(chipSelect)) else { throw PinoutError.inUse }
+        guard (100_000...50_000_000).contains(speed) else { throw PinoutError.frequency }
         target = UInt32(chipSelect)
         self.speed = UInt32(speed)
         self.mode = UInt32(clamping: mode)
@@ -56,40 +56,16 @@ public final class SPI {
     }
 }
 
-/// The pins that all devices on them share. The driver gives them back when the last device is gone.
-private final class SPIPins: @unchecked Sendable { // never changes
-    static let numbers = 19...21
-    let connection: Connection
-    private struct Weak { weak var pins: SPIPins? }
-    private static let open = OSAllocatedUnfairLock(initialState: Weak())
-
-    static func shared() throws -> SPIPins {
-        try open.withLock {
-            if let pins = $0.pins { return pins }
-            let pins = try SPIPins()
-            $0.pins = pins
-            return pins
-        }
-    }
-
-    private init() throws {
-        connection = try Connection(RP1_GPIO_SERVICE)
-        for pin in Self.numbers {
-            try connection.call(RP1Claim) {
-                $0.target = UInt32(pin)
-                if pin == 19 { $0.bias = RP1PullUp.rawValue } else { $0.direction = RP1Output.rawValue }
-            }
-        }
-    }
-}
-
 /// The chip select of one device.
 private final class SPIDevice {
-    let pins: SPIPins
+    static let bus: ClosedRange<UInt32> = 19...21
+    let pins: SharedPins
     private let chipSelect: UInt32
 
     init(_ chipSelect: UInt32) throws {
-        let pins = try SPIPins.shared()
+        let pins = try SharedPins(Self.bus) { pin, request in
+            if pin == 19 { request.bias = RP1PullUp.rawValue } else { request.direction = RP1Output.rawValue }
+        }
         // Before the properties are set, a refusal skips deinit. That would release the pin of the device that has it.
         try pins.connection.call(RP1Claim) { ($0.target, $0.direction, $0.level) = (chipSelect, RP1Output.rawValue, 1) }
         (self.pins, self.chipSelect) = (pins, chipSelect)
@@ -109,12 +85,12 @@ public final class I2C {
     /// The pins that can be SDA, besides GPIO 2. SCL is always the next one.
     /// Pins that share a bus can’t work at the same time: 4 and 12, or 6, 14 and 22.
     public static let pins = [4, 6, 8, 10, 12, 14, 22]
-    private let connection: Connection, pair: PinPair?
+    private let connection: Connection, sda: UInt32, pins: SharedPins?
     private let address: UInt32
 
     public init(_ address: Int) throws {
         self.address = UInt32(clamping: address)
-        pair = nil
+        (sda, pins) = (2, nil)
         connection = try .bus(RP1_I2C_SERVICE, "I²C")
     }
 
@@ -124,8 +100,9 @@ public final class I2C {
         guard speed == 100_000 || speed == 400_000 else { throw PinoutError.frequency }
         self.address = UInt32(clamping: address)
         self.speed = UInt32(speed)
-        let pair = try PinPair.on(sda)
-        (self.pair, connection) = (pair, pair.connection)
+        self.sda = UInt32(sda)
+        let pins = try SharedPins(self.sda...self.sda + 1) { $1.bias = RP1PullUp.rawValue }
+        (self.pins, connection) = (pins, pins.connection)
     }
     private var speed: UInt32 = 0
 
@@ -137,35 +114,45 @@ public final class I2C {
     @discardableResult
     private func transfer(_ data: [UInt8], read count: Int) throws -> [UInt8] {
         guard data.count <= Int(RP1MaxBytes), (0...Int(RP1MaxBytes)).contains(count) else { throw PinoutError.tooLong }
-        return try connection.call(pair == nil ? RP1I2CTransfer : RP1I2CPins) {
+        return try connection.call(pins == nil ? RP1I2CTransfer : RP1I2CPins) {
             $0.fill(data)
             $0.target = address
-            if let pair { ($0.sda, $0.hz) = (pair.sda, speed) }
+            if pins != nil { ($0.sda, $0.hz) = (sda, speed) }
             $0.readCount = UInt32(count)
         }.data
     }
 }
 
-/// Two pins that all devices on them share. The driver gives them back when the last device is gone.
-private final class PinPair: @unchecked Sendable { // never changes
-    let connection: Connection, sda: UInt32
-    private struct Weak { weak var pair: PinPair? }
-    private static let open = OSAllocatedUnfairLock(initialState: [Int: Weak]())
+/// Pins that several devices use together. Each device has one of these, and the last one gives the pins back.
+private final class SharedPins {
+    let connection: Connection
+    private let pins: ClosedRange<UInt32>
+    private struct Use { let connection: Connection; var count = 1 }
+    private static let open = OSAllocatedUnfairLock(uncheckedState: [UInt32: Use]())
 
-    static func on(_ sda: Int) throws -> PinPair {
-        try open.withLock {
-            if let pair = $0[sda]?.pair { return pair }
-            let pair = try PinPair(sda)
-            $0[sda] = Weak(pair: pair)
-            return pair
+    init(_ pins: ClosedRange<UInt32>, claim: (UInt32, inout RP1Request) -> Void) throws {
+        connection = try Self.open.withLockUnchecked { open in
+            if let use = open[pins.lowerBound] {
+                open[pins.lowerBound]!.count += 1
+                return use.connection
+            }
+            let connection = try Connection(RP1_GPIO_SERVICE)
+            for pin in pins {
+                try connection.call(RP1Claim) { $0.target = pin; claim(pin, &$0) }
+            }
+            open[pins.lowerBound] = Use(connection: connection)
+            return connection
         }
+        self.pins = pins
     }
 
-    private init(_ sda: Int) throws {
-        self.sda = UInt32(sda)
-        connection = try Connection(RP1_GPIO_SERVICE)
-        for pin in self.sda...self.sda + 1 {
-            try connection.call(RP1Claim) { $0.target = pin; $0.bias = RP1PullUp.rawValue }
+    deinit {
+        Self.open.withLockUnchecked { open in
+            open[pins.lowerBound]!.count -= 1
+            guard open[pins.lowerBound]!.count == 0 else { return }
+            open[pins.lowerBound] = nil
+            // Inside the lock, so that a new device finds them free.
+            for pin in pins { _ = try? connection.call(RP1Release) { $0.target = pin } }
         }
     }
 }
