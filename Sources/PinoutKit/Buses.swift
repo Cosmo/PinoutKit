@@ -89,9 +89,10 @@ private final class SPIDevice {
     private let chipSelect: UInt32
 
     init(_ chipSelect: UInt32) throws {
-        self.chipSelect = chipSelect
-        pins = try .shared()
+        let pins = try SPIPins.shared()
+        // Before the properties are set, a refusal skips deinit. That would release the pin of the device that has it.
         try pins.connection.call(RP1Claim) { ($0.target, $0.direction, $0.level) = (chipSelect, RP1Output.rawValue, 1) }
+        (self.pins, self.chipSelect) = (pins, chipSelect)
     }
     deinit { _ = try? pins.connection.call(RP1Release) { $0.target = chipSelect } }
 }
